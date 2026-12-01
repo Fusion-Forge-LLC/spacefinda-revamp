@@ -2,8 +2,8 @@ import { differenceInCalendarDays, format, parseISO } from 'date-fns'
 import RaiseClaimForm from '@/components/host/damage-claims/raise-claim-form'
 import { getDamageClaims, getHostBookings } from '@/lib/host/api'
 
-// The backend accepts a claim up to 7 days after check-out, and only one per booking
-const CLAIM_WINDOW_DAYS = 7
+// The backend accepts a claim up to 2 days after check-out, and only one per booking
+const CLAIM_WINDOW_DAYS = 2
 
 export default async function Page() {
   const [completed, claims] = await Promise.all([getHostBookings({ status: 'completed' }), getDamageClaims()])

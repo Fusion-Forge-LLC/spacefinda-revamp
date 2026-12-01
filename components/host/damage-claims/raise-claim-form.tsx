@@ -105,7 +105,7 @@ export default function RaiseClaimForm({ bookings }: { bookings: { id: string; l
                 {fieldState.error ? (
                   <FieldError errors={[fieldState.error]} />
                 ) : (
-                  <FieldDescription className="text-xs">Only paid bookings within 7 days of checkout are eligible, one claim per booking.</FieldDescription>
+                  <FieldDescription className="text-xs">Only paid bookings within 48 hours of checkout are eligible, one claim per booking.</FieldDescription>
                 )}
               </Field>
             )}

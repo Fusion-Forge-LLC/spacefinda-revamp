@@ -31,7 +31,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
           icon={TriangleAlert}
           className='py-16'
           title='No damage claims yet'
-          description='After every guest checkout, you have 7 days to report any property damage. If no damage is reported, the caution fee is returned to the renter automatically.'
+          description='After every guest checkout, you have a 48-hour window to report any property damage. If no damage is reported, the caution fee is returned to the renter automatically.'
         />
       </div>
     )

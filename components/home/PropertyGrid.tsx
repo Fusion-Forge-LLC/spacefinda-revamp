@@ -8,7 +8,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { PropertyCardData } from "@/lib/apartments/mappers";
 import { cn } from "@/lib/utils";
 
-export default function PropertyGrid({title, subtitle, showListingLink, mb="mb-12", properties}: {title: string, subtitle: string, showListingLink?: boolean, mb?: string, properties: PropertyCardData[]}) {
+export default function PropertyGrid({title, subtitle, showListingLink, mb="mb-12", properties}: {title: string, subtitle: string, showListingLink?: boolean, mb?: string, properties?: PropertyCardData[]}) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
@@ -31,7 +31,7 @@ export default function PropertyGrid({title, subtitle, showListingLink, mb="mb-1
       el.removeEventListener("scroll", updateScrollState);
       observer.disconnect();
     };
-  }, [updateScrollState, properties.length]);
+  }, [updateScrollState, properties?.length]);
 
   const handleScroll = (direction: "left" | "right") => {
     const el = containerRef.current;
@@ -46,7 +46,8 @@ export default function PropertyGrid({title, subtitle, showListingLink, mb="mb-1
   };
 
   return (
-    <section className="py-10 sm:py-24 bg-white max-md:px-4">
+    // Radix overlays (auth modal, avatar menu) can aria-hide this section while it's still streaming in
+    <section suppressHydrationWarning className="py-10 sm:py-24 bg-white max-md:px-4">
       <Wrapper>
         <div className={cn(mb, "flex max-md:gap-6 items-center justify-between")}>
           <div className="sm:space-y-2">
@@ -70,7 +71,21 @@ export default function PropertyGrid({title, subtitle, showListingLink, mb="mb-1
           </div>
         </div>
 
-        {properties.length === 0 ? (
+        {!properties ? (
+          // Loading: same widths as PropertyCard so nothing jumps when the listings stream in
+          <ul className="flex w-full max-md:gap-4 overflow-hidden" aria-busy="true" aria-label="Loading listings">
+            {Array.from({ length: 4 }, (_, i) => (
+              <li key={i} className="shrink-0 max-md:w-64 md:w-1/3 lg:w-1/4 md:px-2 animate-pulse">
+                <div className="aspect-308/160 rounded-t-lg bg-[#F2F2F2] mb-4" />
+                <div className="space-y-3">
+                  <div className="h-5 w-3/4 rounded bg-[#F2F2F2]" />
+                  <div className="h-4 w-1/2 rounded bg-[#F2F2F2]" />
+                  <div className="h-5 w-1/3 rounded bg-[#F2F2F2]" />
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : properties.length === 0 ? (
           <p className="text-[#666666]">No spaces are live yet. Check back soon.</p>
         ) : (
           <div className="overflow-x-scroll md:overflow-hidden" ref={containerRef}>

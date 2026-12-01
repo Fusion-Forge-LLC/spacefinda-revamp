@@ -78,3 +78,10 @@ function validationMessage(error: unknown): string | undefined {
     return undefined;
   }
 }
+
+// Some list endpoints are documented as a bare array, others wrap it in { data }; accept either
+export function unwrapList<T>(body: unknown): T[] {
+  if (Array.isArray(body)) return body as T[];
+  const data = (body as { data?: unknown } | null)?.data;
+  return Array.isArray(data) ? (data as T[]) : [];
+}

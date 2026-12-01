@@ -2,11 +2,11 @@
 
 import React from "react";
 import Link from "next/link";
-import { addDays, format, isSameDay, startOfToday } from "date-fns";
+import { format, isSameDay, parseISO, startOfToday } from "date-fns";
 import { Calendar, CalendarDayButton } from "@/components/ui/calendar";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { DUMMY_AVAILABILITY } from "@/lib/dummy";
+import type { CalendarAvailability } from "@/lib/host/mappers";
 
 const calendarClassNames = {
   root: "w-full",
@@ -32,10 +32,7 @@ const LEGEND = [
   { label: "Today", className: "border border-primary" },
 ];
 
-export const getBookedDates = () =>
-  DUMMY_AVAILABILITY.booked.map((b) => ({ date: addDays(startOfToday(), b.offset), renter: b.renter }));
-
-export const getBlockedDates = () => DUMMY_AVAILABILITY.blocked.map((offset) => addDays(startOfToday(), offset));
+export const EMPTY_AVAILABILITY: CalendarAvailability = { booked: [], blocked: [] };
 
 export function AvailabilityActions({ pill, rulesHref = "#rules" }: { pill?: boolean; rulesHref?: string }) {
   const shape = pill ? "rounded-full" : "rounded-md";
@@ -55,27 +52,31 @@ export function AvailabilityActions({ pill, rulesHref = "#rules" }: { pill?: boo
 
 // Month calendar where tapping a free date toggles it as blocked; booked dates show the renter and can't be changed
 export default function AvailabilityGrid({
-  blocked,
-  onBlockedChange,
+  availability,
+  onToggle,
   showBookings = true,
   compact,
+  disabled,
 }: {
-  blocked: Date[];
-  onBlockedChange: (dates: Date[]) => void;
+  availability: CalendarAvailability;
+  onToggle: (date: Date) => void;
   showBookings?: boolean;
   compact?: boolean;
+  disabled?: boolean;
 }) {
   const today = startOfToday();
-  const booked = showBookings ? getBookedDates() : [];
+  const booked = showBookings ? availability.booked.map((b) => ({ date: parseISO(b.date), renter: b.renter })) : [];
+  const blocked = availability.blocked.map((d) => parseISO(d));
 
   return (
     <>
       <Calendar
         mode="multiple"
         selected={blocked}
-        onSelect={(dates) => onBlockedChange(dates ?? [])}
+        // The API toggles one night per call, so only the tapped date matters
+        onSelect={(_, date) => onToggle(date)}
         startMonth={today}
-        disabled={[{ before: today }, ...booked.map((b) => b.date)]}
+        disabled={disabled ? true : [{ before: today }, ...booked.map((b) => b.date)]}
         modifiers={{ booked: booked.map((b) => b.date) }}
         modifiersClassNames={{ booked: "[&_button]:bg-primary! [&_button]:text-white! [&_button]:opacity-100!" }}
         showOutsideDays={false}

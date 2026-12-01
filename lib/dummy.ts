@@ -500,41 +500,22 @@ export const DUMMY_HOST_ACTIVITY: { id: string; type: HostActivityType; title: s
   { id: "4", type: "message", title: "Kemi F. sent you a message about her booking", time: "25 Mar · 11:30 AM" },
 ];
 
-// Availability calendar for the selected listing, as day offsets from today so the demo always shows current dates
+// Pricing rules on the availability page; the API doesn't cover them yet
 export const DUMMY_AVAILABILITY = {
-  booked: [
-    { offset: 1, renter: "Pelumi O." },
-    { offset: 2, renter: "Bola A." },
-    { offset: 3, renter: "Bola A." },
-  ],
-  blocked: [4, 5],
   rules: { nightlyRate: 45000, minStay: 1, maxStay: 30 },
 };
 
 export interface HostPayout {
+  id?: string;
   checkInDate: string;
   property: string;
   renter: string;
   reference: string;
   amount: number;
-  status: "upcoming" | "paid";
+  status: HostPayoutStatus;
 }
 
-export const DUMMY_PAYOUT_SUMMARY = {
-  totalEarned: 1300000,
-  thisMonth: 550000,
-  monthChange: 18,
-  pendingRelease: 200000,
-};
-
-export const DUMMY_HOST_PAYOUTS: HostPayout[] = [
-  { checkInDate: "30 Apr 2026", property: "Cosy 2-bed, Bodija", renter: "Adewale Okonkwo", reference: "SFB-2026-00847", amount: 100000, status: "upcoming" },
-  { checkInDate: "29 Apr 2026", property: "Executive Flat, Agodi GRA", renter: "Adewale Okonkwo", reference: "SFB-2026-00761", amount: 100000, status: "upcoming" },
-  { checkInDate: "11 Apr 2026", property: "Cosy 2-bed, Bodija", renter: "Adewale Okonkwo", reference: "SFB-2026-00847", amount: 300000, status: "paid" },
-  { checkInDate: "05 Apr 2026", property: "Executive Flat, Agodi GRA", renter: "Adewale Okonkwo", reference: "SFB-2026-00812", amount: 250000, status: "paid" },
-  { checkInDate: "29 Mar 2026", property: "Executive Flat, Agodi GRA", renter: "Adewale Okonkwo", reference: "SFB-2026-00761", amount: 450000, status: "paid" },
-  { checkInDate: "15 Mar 2026", property: "Executive Flat, Agodi GRA", renter: "Adewale Okonkwo", reference: "SFB-2026-00698", amount: 300000, status: "paid" },
-];
+export type HostPayoutStatus = "upcoming" | "pending" | "processing" | "paid" | "completed" | "fail" | "cancelled" | "skipped";
 
 export const NIGERIAN_BANKS = [
   "Access Bank",
@@ -568,67 +549,6 @@ export interface DamageClaim {
   status: DamageClaimStatus;
   outcome?: string;
 }
-
-const CLAIM_PHOTOS = ["/images/listings/cozy-bedroom.jpg", "/images/listings/sunlit-lounge.jpg", "/images/listing-1.png", "/images/listing-2.png"];
-
-export const DUMMY_DAMAGE_CLAIMS: DamageClaim[] = [
-  {
-    id: "CLM-2026-0012",
-    bookingRef: "SFB-2026-00847",
-    renter: "Adewale Okonkwo",
-    property: "Cosy 2-bed Apartment",
-    checkedOut: "30 Mar",
-    amount: 8000,
-    description: "Broken bathroom mirror and scratched kitchen counter surface.",
-    photos: CLAIM_PHOTOS,
-    submittedOn: "30 Mar",
-    status: "review",
-  },
-  {
-    id: "CLM-2026-0013",
-    bookingRef: "SFB-2026-00848",
-    renter: "Chidi Nwosu",
-    property: "Cosy 2-bed Apartment",
-    checkedOut: "30 Mar",
-    amount: 8000,
-    description: "Broken bathroom mirror and scratched kitchen counter surface.",
-    photos: CLAIM_PHOTOS,
-    submittedOn: "30 Mar",
-    status: "review",
-  },
-  {
-    id: "CLM-2026-0009",
-    bookingRef: "SFB-2026-00781",
-    renter: "Adewale Okonkwo",
-    property: "Cosy 2-bed Apartment",
-    checkedOut: "30 Mar",
-    amount: 10000,
-    description: "Damage or condition remote section window blind in the master bedroom.",
-    photos: CLAIM_PHOTOS,
-    submittedOn: "30 Mar",
-    status: "approved",
-    outcome: "Claim approved · ₦10,000 paid out",
-  },
-  {
-    id: "CLM-2026-0007",
-    bookingRef: "SFB-2026-00761",
-    renter: "Adewale Okonkwo",
-    property: "Cosy 2-bed Apartment",
-    checkedOut: "30 Mar",
-    amount: 10000,
-    description: "Claim damage to the kitchen tab · Admin found insufficient evidence to support the claim.",
-    photos: CLAIM_PHOTOS,
-    submittedOn: "30 Mar",
-    status: "rejected",
-    outcome: "Claim rejected · Insufficient evidence",
-  },
-];
-
-// Completed bookings still inside their 48-hour claim window
-export const DUMMY_CLAIMABLE_BOOKINGS = [
-  { ref: "SFB-2026-00905", label: "Adewale Okonkwo · Cosy 2-bed Apartment, Bodija · Checked out 19 Apr" },
-  { ref: "SFB-2026-00906", label: "Kemi Fashola · Executive Flat, Agodi GRA · Checked out 20 Apr" },
-];
 
 // Saved listing loaded into the edit form; photos already uploaded only have a url
 export const DUMMY_LISTING_DRAFT: ListingDraft = {

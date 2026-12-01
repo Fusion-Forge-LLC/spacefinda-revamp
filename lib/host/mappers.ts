@@ -1,7 +1,8 @@
 // Converts between the backend's listing/booking shapes and the shapes the existing UI already renders
 import { addDays, differenceInCalendarDays, format, isSameDay, parseISO, startOfDay } from "date-fns";
-import type { ApiHostBooking, ApiListing, ApiListingImage, ApiPropertyType } from "@/lib/api/types";
-import type { HostBooking, HostListing, HostListingStatus } from "@/lib/dummy";
+import type { ApiAvailability, ApiBlockedRange, ApiDamageClaim, ApiHostBooking, ApiListing, ApiListingImage, ApiPropertyType } from "@/lib/api/types";
+import type { DamageClaim, HostBooking, HostListing, HostListingStatus } from "@/lib/dummy";
+import { formatNaira } from "@/lib/utils";
 import {
   CAUTION_FEE,
   INITIAL_DRAFT,
@@ -68,7 +69,7 @@ function toBlockedRanges(dates: Date[]) {
   return ranges;
 }
 
-function fromBlockedRanges(ranges: { from: string; to: string }[] = []) {
+export function fromBlockedRanges(ranges: { from: string; to: string }[] = []) {
   const days: Date[] = [];
   for (const { from, to } of ranges) {
     const end = startOfDay(parseISO(to));
@@ -308,5 +309,64 @@ export function toHostBooking(booking: ApiHostBooking, now = new Date()): HostBo
             daysBefore: Math.max(differenceInCalendarDays(checkIn, cancelledAt), 0),
           }
         : undefined,
+  };
+}
+
+// ---- Availability calendar ----
+
+// Plain YYYY-MM-DD strings so the data can cross the server/client boundary and parse as local days
+export interface CalendarAvailability {
+  booked: { date: string; renter: string }[];
+  blocked: string[];
+}
+
+const shortName = (guest?: { firstName?: string; lastName?: string } | null) =>
+  [guest?.firstName, guest?.lastName?.charAt(0) && `${guest.lastName.charAt(0)}.`].filter(Boolean).join(" ") || "Guest";
+
+export const blockedDays = (ranges: ApiBlockedRange[] = []) => fromBlockedRanges(ranges).map(day);
+
+export function toCalendarAvailability(availability: ApiAvailability): CalendarAvailability {
+  return {
+    booked: availability.bookedDates
+      .filter((b) => b.stage !== "cancelled")
+      .flatMap((b) => fromBlockedRanges([{ from: b.checkIn, to: b.checkOut }]).map((d) => ({ date: day(d), renter: shortName(b.guest) }))),
+    blocked: blockedDays(availability.blockedDates),
+  };
+}
+
+// ---- Damage claims ----
+
+// The backend stores names lowercased
+const titleCase = (s: string) => s.replace(/\b\p{L}/gu, (c) => c.toUpperCase());
+
+const refOf = (value: { _id: string } | string | null | undefined) => (typeof value === "string" ? value : value?._id);
+
+export const claimRef = (id: string) => `CLM-${id.slice(-8).toUpperCase()}`;
+
+// `titles` maps apartment id to listing title, since the claims list only returns the apartment id
+export function toDamageClaim(claim: ApiDamageClaim, titles: Map<string, string> = new Map()): DamageClaim {
+  const booking = typeof claim.booking === "object" ? claim.booking : null;
+  const guest = typeof claim.guest === "object" ? claim.guest : null;
+  const apartment = claim.apartment;
+  const bookingId = refOf(claim.booking);
+  const status = claim.status === "approved" || claim.status === "rejected" ? claim.status : "review";
+
+  return {
+    id: claimRef(claim._id),
+    bookingRef: bookingId ? bookingRef(bookingId) : "",
+    renter: titleCase(guest?.fullname ?? guest?.fullName ?? "Guest"),
+    property: (typeof apartment === "object" && apartment?.title) || titles.get(refOf(apartment) ?? "") || "Your listing",
+    checkedOut: booking?.checkOut ? format(parseISO(booking.checkOut), "d MMM") : "",
+    amount: claim.amountClaimed,
+    description: claim.description,
+    photos: (claim.evidence ?? []).map((e) => e.url),
+    submittedOn: claim.createdAt ? format(parseISO(claim.createdAt), "d MMM") : "",
+    status,
+    outcome:
+      status === "approved"
+        ? `Claim approved · ${formatNaira(claim.amountClaimed)}`
+        : status === "rejected"
+          ? "Claim rejected"
+          : undefined,
   };
 }

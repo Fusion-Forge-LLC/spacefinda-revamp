@@ -1,12 +1,12 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import * as z from "zod";
-import { Info, Upload, X } from "lucide-react";
+import { Info, Loader2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
@@ -16,8 +16,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import BackButton from "@/components/dashboard/back-button";
 import CharCount from "@/components/create-listing/char-count";
 import { cn } from "@/lib/utils";
-import { DUMMY_CLAIMABLE_BOOKINGS } from "@/lib/dummy";
+import { raiseDamageClaim } from "@/lib/host/actions";
+import { uploadImage } from "@/lib/media";
 
+const DESCRIPTION_MIN = 20;
 const DESCRIPTION_MAX = 500;
 const MAX_PHOTOS = 10;
 const MAX_PHOTO_SIZE = 5 * 1024 * 1024;
@@ -25,7 +27,7 @@ const ACCEPTED_TYPES = ["image/jpeg", "image/png"];
 
 const claimSchema = z.object({
   booking: z.string().min(1, "Select the booking you're claiming against"),
-  description: z.string().trim().min(10, "Describe the damage in a bit more detail").max(DESCRIPTION_MAX),
+  description: z.string().trim().min(DESCRIPTION_MIN, `Describe the damage in at least ${DESCRIPTION_MIN} characters`).max(DESCRIPTION_MAX),
   amount: z.number({ message: "Enter the estimated damage amount" }).positive("Enter the estimated damage amount"),
   photos: z
     .array(z.object({ file: z.instanceof(File), url: z.string() }))
@@ -35,8 +37,9 @@ const claimSchema = z.object({
 
 type ClaimForm = z.infer<typeof claimSchema>;
 
-export default function RaiseClaimForm() {
+export default function RaiseClaimForm({ bookings }: { bookings: { id: string; label: string }[] }) {
   const router = useRouter();
+  const [submitting, setSubmitting] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const form = useForm<ClaimForm>({
     resolver: zodResolver(claimSchema),
@@ -47,10 +50,32 @@ export default function RaiseClaimForm() {
   // Free the preview urls when leaving the page
   useEffect(() => () => form.getValues("photos").forEach((p) => URL.revokeObjectURL(p.url)), [form]);
 
-  // No API yet, so the new claim isn't added to the list
-  const onSubmit = () => {
-    toast("Claim submitted. Our team will review within 24 hours");
-    router.push("/host/damage-claims?tab=active");
+  // Upload the photos first (the claim takes Cloudinary urls), then raise the claim
+  const onSubmit = async (values: ClaimForm) => {
+    try {
+      const evidence = [];
+      for (const [i, photo] of values.photos.entries()) {
+        setSubmitting(`Uploading photo ${i + 1} of ${values.photos.length}…`);
+        try {
+          evidence.push(await uploadImage(photo.file));
+        } catch (err) {
+          toast.error(`${photo.file.name} couldn't be uploaded. ${err instanceof Error ? err.message : ""}`.trim());
+          return;
+        }
+      }
+
+      setSubmitting("Submitting claim…");
+      const res = await raiseDamageClaim(values.booking, { description: values.description.trim(), amountClaimed: values.amount, evidence });
+      if (!res.ok) {
+        toast.error(res.message);
+        return;
+      }
+      toast("Claim submitted. Our team will review within 24 hours");
+      router.push("/host/damage-claims?tab=active");
+      router.refresh();
+    } finally {
+      setSubmitting(null);
+    }
   };
 
   return (
@@ -67,11 +92,11 @@ export default function RaiseClaimForm() {
                 <FieldLabel>Booking to claim against</FieldLabel>
                 <Select value={field.value} onValueChange={field.onChange}>
                   <SelectTrigger aria-invalid={fieldState.invalid} className="h-11! w-full rounded-lg">
-                    <SelectValue placeholder="Select a recent completed booking" />
+                    <SelectValue placeholder={bookings.length ? "Select a recent completed booking" : "No eligible bookings right now"} />
                   </SelectTrigger>
                   <SelectContent position="popper">
-                    {DUMMY_CLAIMABLE_BOOKINGS.map((b) => (
-                      <SelectItem key={b.ref} value={b.ref}>
+                    {bookings.map((b) => (
+                      <SelectItem key={b.id} value={b.id}>
                         {b.label}
                       </SelectItem>
                     ))}
@@ -80,7 +105,7 @@ export default function RaiseClaimForm() {
                 {fieldState.error ? (
                   <FieldError errors={[fieldState.error]} />
                 ) : (
-                  <FieldDescription className="text-xs">Only bookings within 48 hours of checkout are eligible.</FieldDescription>
+                  <FieldDescription className="text-xs">Only paid bookings within 48 hours of checkout are eligible, one claim per booking.</FieldDescription>
                 )}
               </Field>
             )}
@@ -224,8 +249,15 @@ export default function RaiseClaimForm() {
         </p>
 
         <div className="mt-6 flex justify-end">
-          <Button type="submit" className="h-10 md:h-11 rounded-lg px-5">
-            Submit damage claim
+          <Button type="submit" disabled={Boolean(submitting)} className="h-10 md:h-11 rounded-lg px-5">
+            {submitting ? (
+              <>
+                <Loader2 className="size-4 animate-spin" />
+                {submitting}
+              </>
+            ) : (
+              "Submit damage claim"
+            )}
           </Button>
         </div>
       </form>

@@ -14,7 +14,7 @@ export default function PayoutHistory({ payouts }: { payouts: HostPayout[] }) {
   const [period, setPeriod] = useState("all");
   const months = [...new Set(payouts.map((p) => monthOf(p.checkInDate)))];
   const visible = period === "all" ? payouts : payouts.filter((p) => monthOf(p.checkInDate) === period);
-  const total = visible.reduce((sum, p) => sum + p.amount, 0);
+  const total = visible.filter((p) => p.status === "paid" || p.status === "completed").reduce((sum, p) => sum + p.amount, 0);
 
   return (
     <SectionCard
@@ -40,7 +40,7 @@ export default function PayoutHistory({ payouts }: { payouts: HostPayout[] }) {
       </div>
       <div className="mt-4 flex items-center justify-between border-t border-gray-100 pt-4">
         <p className="text-xs md:text-sm text-Text-body-text">
-          Showing {visible.length} payouts · {period === "all" ? "All time" : period} total
+          Showing {visible.length} {visible.length === 1 ? "payout" : "payouts"} · {period === "all" ? "All time" : period} total paid
         </p>
         <p className="text-lg md:text-xl font-medium text-Text-dark">{formatNaira(total)}</p>
       </div>

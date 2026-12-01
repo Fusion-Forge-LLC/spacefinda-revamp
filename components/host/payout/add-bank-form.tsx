@@ -1,43 +1,22 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React from "react";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm, useWatch } from "react-hook-form";
+import { useForm } from "react-hook-form";
 import { Info } from "lucide-react";
 import { toast } from "sonner";
 import { FieldGroup } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import type { Bank } from "@/lib/api/types";
-import { addPayoutMethod, verifyBankAccount } from "@/lib/payout/actions";
+import { addPayoutMethod } from "@/lib/payout/actions";
 import SectionCard from "../section-card";
-import BankFields, { AccountLookup, BankForm, bankDefaults, bankSchema } from "./bank-fields";
+import BankFields, { BankForm, bankDefaults, bankSchema, useAccountLookup } from "./bank-fields";
 
 export default function AddBankForm({ banks }: { banks: Bank[] }) {
   const router = useRouter();
   const form = useForm<BankForm>({ resolver: zodResolver(bankSchema), defaultValues: bankDefaults });
-  const [bankCode, accountNumber] = useWatch({ control: form.control, name: ["bank", "accountNumber"] });
-  // The latest lookup result, tagged with the bank + number it was for
-  const [result, setResult] = useState<{ key: string; status: AccountLookup }>({ key: "", status: "idle" });
-  const complete = !!bankCode && /^\d{10}$/.test(accountNumber);
-  const key = `${bankCode}:${accountNumber}`;
-  const lookup: AccountLookup = !complete ? "idle" : result.key === key ? result.status : "resolving";
-
-  // Look the account holder's name up as soon as the bank and all 10 digits are in
-  useEffect(() => {
-    form.setValue("accountName", "");
-    if (!complete) return;
-    let cancelled = false;
-    verifyBankAccount(accountNumber, bankCode).then((res) => {
-      if (cancelled) return;
-      const name = res.ok ? res.data.account_name : "";
-      if (name) form.setValue("accountName", name, { shouldValidate: true });
-      setResult({ key, status: name ? "resolved" : "failed" });
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [bankCode, accountNumber, complete, key, form]);
+  const lookup = useAccountLookup(form);
 
   const onSubmit = async ({ bank, accountNumber, accountName }: BankForm) => {
     const res = await addPayoutMethod({

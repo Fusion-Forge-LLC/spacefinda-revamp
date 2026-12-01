@@ -3,16 +3,22 @@ import PageHeading from '@/components/dashboard/page-heading'
 import AvailabilityCalendar from '@/components/host/availability/availability-calendar'
 import ListingSelect from '@/components/host/availability/listing-select'
 import PricingRules from '@/components/host/availability/pricing-rules'
-import { DUMMY_HOST_LISTINGS } from '@/lib/dummy'
+import { getAvailability, getHostListings } from '@/lib/host/api'
+import { toCalendarAvailability, toHostListing } from '@/lib/host/mappers'
 
-export default function Page() {
-  const isLive = DUMMY_HOST_LISTINGS.some((l) => l.status === 'live')
+export default async function Page({ searchParams }: { searchParams: Promise<{ listing?: string }> }) {
+  const { listing: requested } = await searchParams
+  // The calendar only works on listings guests can see (or could, once resumed)
+  const listings = (await getHostListings()).map(toHostListing).filter((l) => l.status === 'live' || l.status === 'paused')
+  const selected = listings.find((l) => l.id === requested) ?? listings[0]
+  const availability = selected ? await getAvailability(selected.id) : null
+  const isLive = Boolean(selected)
 
   return (
     <div className='flex flex-col gap-4 md:gap-6'>
       <div className='flex flex-wrap items-start justify-between gap-4'>
         <PageHeading className='mb-0' title='Availability' description='Tap a date to block or unblock it. Booked dates cannot be changed while a booking is active.' />
-        {isLive && <ListingSelect />}
+        {selected && <ListingSelect listings={listings} value={selected.id} />}
       </div>
 
       {!isLive && (
@@ -22,7 +28,12 @@ export default function Page() {
         </p>
       )}
 
-      <AvailabilityCalendar isLive={isLive} />
+      {/* key resets the calendar's local state when the host switches listing */}
+      <AvailabilityCalendar
+        key={selected?.id}
+        listingId={selected?.id}
+        initialAvailability={availability ? toCalendarAvailability(availability) : undefined}
+      />
       {isLive && <PricingRules />}
     </div>
   )

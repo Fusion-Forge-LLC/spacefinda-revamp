@@ -1,26 +1,31 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm } from "react-hook-form";
 import * as z from "zod";
-import { CircleAlert, FileUp, ShieldCheck, X } from "lucide-react";
+import { CircleAlert, FileUp, Loader2, ShieldCheck, X } from "lucide-react";
+import { toast } from "sonner";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/modal/dialog";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import BankFields, { bankDefaults, bankSchema } from "./bank-fields";
+import type { Bank } from "@/lib/api/types";
+import { uploadImage } from "@/lib/media";
+import { requestBankChange } from "@/lib/payout/actions";
+import BankFields, { bankDefaults, bankSchema, useAccountLookup } from "./bank-fields";
 
-const MAX_FILE_SIZE = 10 * 1024 * 1024;
-const ACCEPTED_TYPES = ["application/pdf", "image/jpeg", "image/png"];
+// The ID goes through the same image upload as listing photos, so JPG/PNG up to 5MB
+const MAX_FILE_SIZE = 5 * 1024 * 1024;
+const ACCEPTED_TYPES = ["image/jpeg", "image/png"];
 
 const changeSchema = bankSchema.extend({
   phone: z.string().regex(/^\d{10}$/, "Enter your 10-digit phone number without the leading 0"),
   document: z
     .instanceof(File, { message: "Upload a bank document or government ID" })
-    .refine((f) => ACCEPTED_TYPES.includes(f.type), "Upload a PDF, JPG or PNG")
-    .refine((f) => f.size <= MAX_FILE_SIZE, "File must be 10MB or smaller"),
+    .refine((f) => ACCEPTED_TYPES.includes(f.type), "Upload a JPG or PNG image")
+    .refine((f) => f.size <= MAX_FILE_SIZE, "File must be 5MB or smaller"),
 });
 
 type ChangeForm = z.infer<typeof changeSchema>;
@@ -29,24 +34,55 @@ export default function BankChangeModal({
   open,
   onOpenChange,
   onSubmitted,
+  banks,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSubmitted: () => void;
+  onSubmitted: (reference: string) => void;
+  banks: Bank[];
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const form = useForm<ChangeForm>({
     resolver: zodResolver(changeSchema),
     defaultValues: { ...bankDefaults, phone: "" },
   });
+  const lookup = useAccountLookup(form);
+  const [step, setStep] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) form.reset();
   }, [open, form]);
 
-  const onSubmit = () => {
-    onOpenChange(false);
-    onSubmitted();
+  // Upload the ID first (the request takes its url), then send the request
+  const onSubmit = async ({ bank, accountNumber, accountName, phone, document }: ChangeForm) => {
+    try {
+      setStep("Uploading ID…");
+      let governmentId: string;
+      try {
+        governmentId = (await uploadImage(document)).url;
+      } catch (err) {
+        toast.error(`Your ID couldn't be uploaded. ${err instanceof Error ? err.message : ""}`.trim());
+        return;
+      }
+
+      setStep("Submitting…");
+      const res = await requestBankChange({
+        account_number: accountNumber,
+        bank_code: bank,
+        bank_name: banks.find((b) => b.code === bank)?.name ?? bank,
+        account_name: accountName,
+        phone_number: `0${phone}`,
+        government_id: governmentId,
+      });
+      if (!res.ok) {
+        toast.error(res.message);
+        return;
+      }
+      onOpenChange(false);
+      onSubmitted(res.data.reference);
+    } finally {
+      setStep(null);
+    }
   };
 
   return (
@@ -74,7 +110,7 @@ export default function BankChangeModal({
             </div>
 
             <FieldGroup className="mt-5 gap-4">
-              <BankFields control={form.control} />
+              <BankFields control={form.control} banks={banks} lookup={lookup} />
 
               <Controller
                 name="phone"
@@ -125,13 +161,13 @@ export default function BankChangeModal({
                     >
                       <FileUp className="size-5 text-Text-dark" strokeWidth={1.5} />
                       <span className="mt-3 text-sm font-medium text-Text-dark">{field.value?.name ?? "Upload bank document or Government ID"}</span>
-                      <span className="mt-1 text-xs text-Text-body-text">PDF, JPG or PNG · Max 10MB · Must clearly show your name</span>
+                      <span className="mt-1 text-xs text-Text-body-text">JPG or PNG · Max 5MB · Must clearly show your name</span>
                       <span className="mt-3 text-sm text-primary">{field.value ? "Replace file" : "Tap to upload"}</span>
                     </button>
                     <input
                       ref={fileRef}
                       type="file"
-                      accept=".pdf,.jpg,.jpeg,.png"
+                      accept=".jpg,.jpeg,.png"
                       className="hidden"
                       onChange={(e) => {
                         const file = e.target.files?.[0];
@@ -158,8 +194,15 @@ export default function BankChangeModal({
                 Cancel
               </Button>
             </DialogClose>
-            <Button type="submit" className="h-10 px-6">
-              Submit request
+            <Button type="submit" disabled={Boolean(step) || lookup !== "resolved"} className="h-10 px-6">
+              {step ? (
+                <>
+                  <Loader2 className="size-4 animate-spin" />
+                  {step}
+                </>
+              ) : (
+                "Submit request"
+              )}
             </Button>
           </div>
         </form>

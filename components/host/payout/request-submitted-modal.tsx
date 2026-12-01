@@ -3,18 +3,19 @@
 import React from "react";
 import { Check, CircleAlert } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/modal/dialog";
-import { DUMMY_HOST } from "@/lib/dummy";
 
 export default function RequestSubmittedModal({
   open,
   onOpenChange,
   reference,
   bankName,
+  email,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   reference: string;
   bankName: string;
+  email?: string;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -25,7 +26,7 @@ export default function RequestSubmittedModal({
         <DialogTitle className="mt-5 text-lg font-semibold text-Text-dark">Request submitted</DialogTitle>
         <DialogDescription className="mt-2 text-xs leading-5 text-Text-body-text">
           Your bank account change request has been received. Our team will verify your details and update your payout account within 2 to 3
-          business days. You will receive a confirmation email at {DUMMY_HOST.email} when the change is complete.
+          business days. You will receive a confirmation email{email ? ` at ${email}` : ""} when the change is complete.
         </DialogDescription>
 
         <div className="mt-4 rounded-lg bg-text-Grey-Muted py-3">

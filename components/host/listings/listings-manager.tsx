@@ -147,7 +147,12 @@ export default function ListingsManager({ initialListings }: { initialListings: 
       )}
 
       {availabilityFor && (
-        <ManageAvailabilityModal open onOpenChange={(open) => !open && setAvailabilityFor(null)} listingTitle={availabilityFor.title} />
+        <ManageAvailabilityModal
+          open
+          onOpenChange={(open) => !open && setAvailabilityFor(null)}
+          listingId={availabilityFor.id}
+          listingTitle={availabilityFor.title}
+        />
       )}
     </TooltipProvider>
   );

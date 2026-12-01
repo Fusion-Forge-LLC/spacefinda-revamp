@@ -1,11 +1,16 @@
 // Server-side reads for the host dashboard. Each returns null/[] on failure (e.g. not signed in,
 // or the user hasn't accepted the host terms yet) so pages fall back to their empty states.
-import { apiFetch } from "@/lib/api/client";
+import { apiFetch, unwrapList } from "@/lib/api/client";
 import type {
+  ApiAvailability,
+  ApiDamageClaim,
+  ApiDamageClaimStatus,
   ApiHostBooking,
   ApiListing,
   BookingStats,
   DataResponse,
+  EarningsOverview,
+  EarningsPeriod,
   EarningsSummary,
   HostBookingsPage,
   OccupancyReport,
@@ -51,3 +56,18 @@ export async function getHostBookings(params: { status?: ApiHostBooking["stage"]
 }
 
 export const getHostBooking = (id: string) => getData<ApiHostBooking>(`/host/bookings/${encodeURIComponent(id)}`);
+
+// Booked and blocked dates for one listing; without from/to the backend returns everything from today on
+export function getAvailability(id: string, range: { from?: string; to?: string } = {}) {
+  const query = new URLSearchParams(Object.entries(range).filter((e): e is [string, string] => Boolean(e[1])));
+  return getData<ApiAvailability>(`/host/listings/${encodeURIComponent(id)}/availability${query.size ? `?${query}` : ""}`);
+}
+
+// My damage claims, newest first
+export async function getDamageClaims(status?: ApiDamageClaimStatus): Promise<ApiDamageClaim[]> {
+  const res = await apiFetch<unknown>(`/host/bookings/damage-claim/list${status ? `?status=${status}` : ""}`, { auth: true });
+  return res.ok ? unwrapList<ApiDamageClaim>(res.data) : [];
+}
+
+// All-time earnings, this month vs last month, and payouts still to be sent
+export const getEarningsOverview = (period: EarningsPeriod = "month_to_date") => getData<EarningsOverview>(`/host/earnings/summary?period=${period}`);

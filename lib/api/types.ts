@@ -299,3 +299,126 @@ export interface ResolvedAccount {
   account_name: string;
   bank_id?: number;
 }
+
+// ---- Availability (/host/listings/{id}/availability, /blocked-dates/toggle) ----
+
+// Dates are plain YYYY-MM-DD; `to` is the check-out / unblock day and isn't itself booked or blocked
+export interface ApiDateRange {
+  from: string;
+  to: string;
+  nights?: number;
+}
+
+export interface ApiBlockedRange extends ApiDateRange {
+  reason?: string | null;
+}
+
+export interface ApiBookedRange {
+  bookingId: string;
+  guest?: { firstName?: string; lastName?: string } | null;
+  checkIn: string;
+  checkOut: string;
+  nights?: number;
+  guestsCount?: number | null;
+  stage?: ApiBookingStage;
+}
+
+export interface ApiAvailability {
+  listing: { _id: string; title?: string | null; status: ApiListingStatus };
+  range: { from: string; to: string | null };
+  availability?: { startType?: "immediately" | "specific_date" | null; startDate?: string | null };
+  bookedDates: ApiBookedRange[];
+  blockedDates: ApiBlockedRange[];
+}
+
+export interface BlockedDateToggle {
+  date: string;
+  action: "blocked" | "unblocked";
+  blocked: boolean;
+  blockedDates: ApiBlockedRange[];
+}
+
+// ---- Damage claims (/host/bookings/{id}/damage-claim, /host/bookings/damage-claim/list) ----
+
+export type ApiDamageClaimStatus = "submitted" | "under_review" | "approved" | "rejected";
+
+export interface ApiDamageClaim {
+  _id: string;
+  booking?: { _id: string; checkOut?: string } | string | null;
+  apartment?: string | { _id: string; title?: string } | null;
+  guest?: { _id: string; fullname?: string; fullName?: string } | string | null;
+  description: string;
+  amountClaimed: number;
+  currency?: string;
+  evidence?: ApiListingImage[];
+  status: ApiDamageClaimStatus;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface DamageClaimInput {
+  description: string;
+  amountClaimed: number;
+  evidence: { url: string; publicId: string }[];
+}
+
+// ---- Earnings summary (/host/earnings/summary) ----
+
+export type EarningsPeriod = "month_to_date" | "full_month";
+
+export interface EarningsOverview {
+  currency: string;
+  allTime: { earnings: number; listings: number };
+  period: EarningsPeriod;
+  thisMonth: { month: string; from: string; to: string; earnings: number };
+  lastMonth: { month: string; from: string; to: string; earnings: number };
+  comparison: { direction: "increase" | "decrease" | "no_change"; changePercent: number | null; changeAmount: number };
+  pendingPayouts: { count: number; amount: number };
+}
+
+// ---- Payout history (/payout) ----
+
+export type ApiPayoutStatus = "paid" | "pending" | "completed" | "fail" | "cancelled" | "skipped" | "upcoming" | "processing";
+
+// The spec doesn't document a payout's fields yet, so everything past _id/amount/status is a best guess
+export interface ApiPayout {
+  _id: string;
+  amount: number;
+  currency?: string;
+  status: ApiPayoutStatus;
+  reference?: string;
+  booking?:
+    | string
+    | {
+        _id: string;
+        reference?: string;
+        checkIn?: string;
+        checkOut?: string;
+        guest?: { fullname?: string; fullName?: string } | string | null;
+        apartment?: { _id: string; title?: string } | string | null;
+      }
+    | null;
+  apartment?: { _id: string; title?: string } | string | null;
+  scheduledFor?: string;
+  paidAt?: string;
+  createdAt?: string;
+}
+
+// ---- Bank change requests (/payout/new-methods) ----
+
+export interface BankChangeInput {
+  account_number: string;
+  bank_code: string;
+  bank_name: string;
+  account_name: string;
+  phone_number: string;
+  government_id: string;
+}
+
+export interface BankChangeRequest extends BankChangeInput {
+  _id: string;
+  status: "pending" | "approved" | "rejected";
+  vendor?: string;
+  reference: string;
+  createdAt?: string;
+}

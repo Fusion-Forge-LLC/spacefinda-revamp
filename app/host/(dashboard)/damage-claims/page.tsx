@@ -4,7 +4,8 @@ import PageHeading from '@/components/dashboard/page-heading'
 import ClaimCard from '@/components/host/damage-claims/claim-card'
 import EmptyState from '@/components/host/empty-state'
 import LinkTabs from '@/components/host/link-tabs'
-import { DUMMY_DAMAGE_CLAIMS } from '@/lib/dummy'
+import { getDamageClaims, getHostListings } from '@/lib/host/api'
+import { listingTitle, toDamageClaim } from '@/lib/host/mappers'
 
 const TABS = ['active', 'raise', 'resolved'] as const
 type Tab = (typeof TABS)[number]
@@ -13,7 +14,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   const { tab } = await searchParams
   const active: Tab = TABS.includes(tab as Tab) ? (tab as Tab) : 'active'
 
-  const claims = DUMMY_DAMAGE_CLAIMS
+  const [apiClaims, listings] = await Promise.all([getDamageClaims(), getHostListings()])
+  const titles = new Map(listings.map((l) => [l._id, listingTitle(l)]))
+  const claims = apiClaims.map((c) => toDamageClaim(c, titles))
   const open = claims.filter((c) => c.status === 'review')
   const resolved = claims.filter((c) => c.status !== 'review')
   const heading = (
@@ -28,7 +31,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
           icon={TriangleAlert}
           className='py-16'
           title='No damage claims yet'
-          description='After every guest checkout, you have a 48-hour window to report any property damage. If no damage is reported, the caution fee is returned to the renter automatically.'
+          description='After every guest checkout, you have 7 days to report any property damage. If no damage is reported, the caution fee is returned to the renter automatically.'
         />
       </div>
     )

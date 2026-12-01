@@ -1,12 +1,28 @@
 "use server";
 
 import { apiFetch } from "@/lib/api/client";
+import { getMyBookings } from "@/lib/booking/api";
 import type { ApiGuestBooking, ApiResult, DataResponse, PaymentInit, PaymentProvider, PaymentVerification } from "@/lib/api/types";
 
 // The booking starts pending and unpaid; the server works out the price
 export async function createBooking(input: { apartmentId: string; checkIn: string; checkOut: string; guestsCount: number }): Promise<ApiResult<ApiGuestBooking>> {
   const res = await apiFetch<DataResponse<ApiGuestBooking>>("/booking", { method: "POST", body: input, auth: true });
-  return res.ok ? { ok: true, data: res.data.data } : res;
+  if (res.ok) return { ok: true, data: res.data.data };
+
+  // A 409 is often the guest's own unpaid booking from an earlier attempt (e.g. they left Paystack); reuse it instead of blocking them
+  if (res.status === 409) {
+    const mine = (await getMyBookings()).find(
+      (b) =>
+        b.status === "pending" &&
+        b.paymentStatus !== "paid" &&
+        (typeof b.apartment === "string" ? b.apartment : b.apartment?._id) === input.apartmentId &&
+        b.checkIn.slice(0, 10) === input.checkIn &&
+        b.checkOut.slice(0, 10) === input.checkOut,
+    );
+    if (mine) return { ok: true, data: mine };
+    console.error("[api] POST /booking 409:", JSON.stringify(res.body));
+  }
+  return res;
 }
 
 // Returns the provider's checkout page; the provider sends the guest back to the backend's PAYMENT_CALLBACK_URL

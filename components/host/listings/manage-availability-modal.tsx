@@ -1,42 +1,49 @@
 "use client";
 
-import React, { useState } from "react";
-import { isSameDay } from "date-fns";
-import { X } from "lucide-react";
-import { toast } from "sonner";
+import React, { useEffect, useState } from "react";
+import { Loader2, X } from "lucide-react";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/modal/dialog";
-import { Button } from "@/components/ui/button";
-import AvailabilityGrid, { AvailabilityActions, getBlockedDates } from "../availability/availability-grid";
-
-const sameDates = (a: Date[], b: Date[]) => a.length === b.length && a.every((d) => b.some((x) => isSameDay(d, x)));
+import { loadAvailability } from "@/lib/host/actions";
+import AvailabilityGrid, { AvailabilityActions, EMPTY_AVAILABILITY } from "../availability/availability-grid";
+import { useBlockedDates } from "../availability/use-blocked-dates";
 
 export default function ManageAvailabilityModal({
   open,
   onOpenChange,
+  listingId,
   listingTitle,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  listingId: string;
   listingTitle: string;
 }) {
-  // No API yet, so every listing starts from the same dummy calendar
-  const [saved, setSaved] = useState<Date[]>(getBlockedDates);
-  const [draft, setDraft] = useState<Date[]>(saved);
-  const hasChanges = !sameDates(draft, saved);
+  // Each tap saves straight away, so there's nothing to confirm or discard on close
+  const { availability, setAvailability, toggle } = useBlockedDates(listingId, EMPTY_AVAILABILITY);
+  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [error, setError] = useState("");
 
-  const handleOpenChange = (next: boolean) => {
-    if (!next) setDraft(saved);
-    onOpenChange(next);
-  };
+  useEffect(() => {
+    let cancelled = false;
+    loadAvailability(listingId).then((res) => {
+      if (cancelled) return;
+      if (res.ok) {
+        setAvailability(res.data);
+        setStatus("ready");
+      } else {
+        setError(res.message);
+        setStatus("error");
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [listingId, setAvailability]);
 
-  const save = () => {
-    setSaved(draft);
-    onOpenChange(false);
-    toast("Availability updated");
-  };
+  const blockedCount = availability.blocked.length;
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent showCloseButton={false} className="sm:max-w-3xl max-h-[90dvh] gap-0 overflow-y-auto p-0">
         <div className="flex items-start justify-between gap-4 border-b border-gray-100 px-4 py-4 md:px-5">
           <div>
@@ -51,29 +58,29 @@ export default function ManageAvailabilityModal({
           </DialogClose>
         </div>
 
-        <div className="px-4 py-5 md:px-5">
+        <div className="relative px-4 py-5 md:px-5">
           <div className="mb-6">
             <AvailabilityActions pill rulesHref="/host/availability#rules" />
           </div>
-          <AvailabilityGrid blocked={draft} onBlockedChange={setDraft} compact />
+          {status === "error" ? (
+            <p className="py-10 text-center text-sm text-Text-body-text">{error}</p>
+          ) : (
+            <AvailabilityGrid availability={availability} onToggle={toggle} disabled={status !== "ready"} compact />
+          )}
+          {status === "loading" && (
+            <div className="absolute inset-0 flex items-center justify-center bg-white/60">
+              <Loader2 className="size-6 animate-spin text-primary" />
+            </div>
+          )}
         </div>
-
-        <p className="border-t border-gray-100 px-4 py-4 md:px-5 text-xs md:text-sm text-Text-body-text">
-          Tap any date to block it. Tap again to unblock. You can always adjust from your owner dashboard.
-        </p>
 
         <div className="flex items-center justify-between gap-3 border-t border-gray-100 px-4 py-4 md:px-5">
           <p className="text-xs md:text-sm text-Text-body-text">
-            {draft.length ? `${draft.length} ${draft.length === 1 ? "date" : "dates"} blocked` : "Select dates on the calendar above"}
+            Tap any date to block it. Tap again to unblock. Changes save straight away.
           </p>
-          <div className="flex gap-2">
-            <Button variant="ghost" onClick={() => setDraft([])} disabled={!draft.length} className="h-10 bg-text-Grey-Muted px-4">
-              Clear
-            </Button>
-            <Button onClick={save} disabled={!hasChanges} className="h-10 px-4">
-              Block dates
-            </Button>
-          </div>
+          <p className="shrink-0 text-xs md:text-sm font-medium text-Text-dark">
+            {blockedCount} {blockedCount === 1 ? "date" : "dates"} blocked
+          </p>
         </div>
       </DialogContent>
     </Dialog>

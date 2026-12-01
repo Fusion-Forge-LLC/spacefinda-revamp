@@ -5,7 +5,7 @@ import Image from "next/image";
 import { CircleAlert, ImageIcon, Loader, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { cloudinaryPublicId } from "@/lib/host/mappers";
+import { uploadImage } from "@/lib/media";
 import StepHeading from "../step-heading";
 import { ListingPhoto, RECOMMENDED_PHOTOS, StepProps } from "../types";
 
@@ -30,13 +30,7 @@ const toPhotos = (files: FileList | null): ListingPhoto[] => {
 
 // Uploads one photo through our /api/media proxy and returns its Cloudinary url and public id
 async function uploadPhoto(photo: ListingPhoto): Promise<ListingPhoto> {
-  const body = new FormData();
-  body.append("images", photo.file!);
-  const res = await fetch("/api/media", { method: "POST", body });
-  const json = await res.json().catch(() => null);
-  const url: string | undefined = json?.data?.uploadedImages?.[0]?.url;
-  const publicId = url && cloudinaryPublicId(url);
-  if (!res.ok || !url || !publicId) throw new Error(json?.message || "Upload failed");
+  const { url, publicId } = await uploadImage(photo.file!);
   URL.revokeObjectURL(photo.url);
   return { id: photo.id, url, publicId };
 }

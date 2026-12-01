@@ -1,25 +1,37 @@
 "use client";
 
 import React, { useState } from "react";
+import { useRouter } from "next/navigation";
+import { Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import type { Bank } from "@/lib/api/types";
 import type { HostBank } from "@/lib/dummy";
 import SectionCard from "../section-card";
 import BankChangeModal from "./bank-change-modal";
 import RequestSubmittedModal from "./request-submitted-modal";
 
-// No API yet, so the request reference is a fixed placeholder
-const REQUEST_REFERENCE = "BCR-2026-00042";
-
-export default function BankAccountCard({ bank }: { bank: HostBank }) {
+export default function BankAccountCard({
+  bank,
+  banks,
+  email,
+  pendingRequest,
+}: {
+  bank: HostBank;
+  banks: Bank[];
+  email?: string;
+  // A change request that's still waiting for SpaceFinda to review it
+  pendingRequest?: { reference: string; bankName: string; last4: string };
+}) {
+  const router = useRouter();
   const [isChangeOpen, setIsChangeOpen] = useState(false);
-  const [isSubmittedOpen, setIsSubmittedOpen] = useState(false);
+  const [submittedRef, setSubmittedRef] = useState<string | null>(null);
   const { accountName, bankName, last4 } = bank;
 
   return (
     <SectionCard
       title="Bank account"
       action={
-        <Button onClick={() => setIsChangeOpen(true)} className="h-9 rounded-md px-4">
+        <Button onClick={() => setIsChangeOpen(true)} disabled={!!pendingRequest} className="h-9 rounded-md px-4">
           Request change
         </Button>
       }
@@ -31,13 +43,35 @@ export default function BankAccountCard({ bank }: { bank: HostBank }) {
         </div>
         <p className="shrink-0 whitespace-nowrap text-sm tracking-widest">•••• •••• {last4}</p>
       </div>
-      <p className="mt-4 text-xs md:text-sm leading-5 text-Text-body-text">
-        Bank account changes are handled by SpaceFinda support to protect against fraud. Contact support@spacefinda.com with your account email and a
-        valid ID to request a change.
-      </p>
+      {pendingRequest ? (
+        <p className="mt-4 flex gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs md:text-sm leading-5 text-amber-800">
+          <Clock className="mt-0.5 size-3.5 shrink-0" />
+          Change to {pendingRequest.bankName} •••• {pendingRequest.last4} is under review (ref {pendingRequest.reference}). Payouts keep going to your{" "}
+          {bankName} account until it&apos;s approved.
+        </p>
+      ) : (
+        <p className="mt-4 text-xs md:text-sm leading-5 text-Text-body-text">
+          Bank account changes are reviewed by SpaceFinda to protect against fraud. Request a change with your new account details and a valid
+          government ID.
+        </p>
+      )}
 
-      <BankChangeModal open={isChangeOpen} onOpenChange={setIsChangeOpen} onSubmitted={() => setIsSubmittedOpen(true)} />
-      <RequestSubmittedModal open={isSubmittedOpen} onOpenChange={setIsSubmittedOpen} reference={REQUEST_REFERENCE} bankName={bankName} />
+      <BankChangeModal
+        open={isChangeOpen}
+        onOpenChange={setIsChangeOpen}
+        banks={banks}
+        onSubmitted={(reference) => {
+          setSubmittedRef(reference);
+          router.refresh();
+        }}
+      />
+      <RequestSubmittedModal
+        open={!!submittedRef}
+        onOpenChange={(open) => !open && setSubmittedRef(null)}
+        reference={submittedRef ?? ""}
+        bankName={bankName}
+        email={email}
+      />
     </SectionCard>
   );
 }

@@ -25,7 +25,7 @@ export default async function Page() {
   ])
   // The most recently added account is the one payouts go to
   const method = methods.at(-1)
-  const bank: HostBank | undefined = method && { accountName: method.account_name, bankName: method.bank_name, last4: method.account_number.slice(-4) }
+  const bank: HostBank | undefined = method && { accountName: method.account_name, bankName: method.bank_name, last4: method.account_number.toString().slice(-4) }
   const hasBank = !!bank
   const pendingChange = changeRequests.find((r) => r.status === 'pending')
 

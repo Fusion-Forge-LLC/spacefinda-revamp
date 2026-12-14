@@ -1,10 +1,11 @@
 import React from "react";
 import Rating from "@/components/property-detail/rating";
 
-// Average score plus a bar per star level. `distribution` holds the counts from 5 stars down to 1
-export default function RatingSummary({ distribution, caption }: { distribution: number[]; caption: string }) {
+// Average score plus a bar per star level. `distribution` holds the counts from 5 stars down to 1.
+// `average` is the API's figure when there is one; otherwise it's worked out from the distribution
+export default function RatingSummary({ distribution, caption, average: apiAverage }: { distribution: number[]; caption: string; average?: number }) {
   const total = distribution.reduce((sum, n) => sum + n, 0);
-  const average = total ? distribution.reduce((sum, n, i) => sum + n * (5 - i), 0) / total : 0;
+  const average = apiAverage ?? (total ? distribution.reduce((sum, n, i) => sum + n * (5 - i), 0) / total : 0);
 
   return (
     <div className="flex flex-col gap-5 md:flex-row md:items-center md:gap-10">

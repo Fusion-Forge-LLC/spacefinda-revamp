@@ -4,10 +4,10 @@ import React from "react";
 import { CloudUpload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import type { InsightListingRow } from "@/lib/dummy";
+import type { InsightListingRow } from "@/lib/insights/types";
 import { conversionRate } from "./insight-utils";
 
-const HEADERS = ["Listing", "Status", "Views", "Saves", "Bookings", "Conversion (%)", "Revenue (NGN)"];
+const HEADERS = ["Listing", "Status", "Views", "Bookings", "Conversion (%)", "Revenue (NGN)"];
 
 export default function ExportReportButton({ rows, periodLabel }: { rows: InsightListingRow[]; periodLabel: string }) {
   const exportCsv = () => {
@@ -15,7 +15,7 @@ export default function ExportReportButton({ rows, periodLabel }: { rows: Insigh
       toast("No data to export yet");
       return;
     }
-    const lines = rows.map((r) => [r.title, r.status, r.views, r.saves, r.bookings, conversionRate(r)?.toFixed(1) ?? "", r.revenue || ""]);
+    const lines = rows.map((r) => [r.title, r.status, r.views, r.bookings, conversionRate(r)?.toFixed(1) ?? "", r.revenue || ""]);
     const csv = [HEADERS, ...lines].map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(",")).join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
     const link = document.createElement("a");

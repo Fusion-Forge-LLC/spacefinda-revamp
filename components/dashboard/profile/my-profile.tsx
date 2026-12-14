@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { Camera } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -9,10 +8,10 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import PageHeading from "../page-heading";
-import { DUMMY_USER } from "@/lib/dummy";
 import { useAuth } from "@/components/authentication/auth-provider";
 import { displayName, userName } from "@/lib/utils";
 import { updateProfile } from "@/lib/auth/actions";
+import { uploadImage } from "@/lib/media";
 
 const MAX_PHOTO_SIZE = 5 * 1024 * 1024;
 
@@ -24,35 +23,20 @@ export interface ProfileStats {
 
 export default function MyProfile({ stats }: { stats: ProfileStats }) {
   const { user, setUser } = useAuth();
-  const router = useRouter();
   const name = user ? displayName(user) : "";
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
 
-  // Uploads the photo through our /api/media proxy, then saves its url on the account
+  // Uploads the photo through our /api/media proxy, then saves it on the account as profilePicture
   const changePhoto = async (file?: File) => {
     if (!file || !user) return;
     if (!["image/jpeg", "image/png"].includes(file.type)) return toast.error("Choose a JPG or PNG image");
     if (file.size > MAX_PHOTO_SIZE) return toast.error("Choose an image under 5MB");
-    // The backend only saves to the user record when fullname or phone is sent along
-    const anchor = user.fullname ? { fullname: user.fullname } : user.phone ? { phone: user.phone } : null;
-    if (!anchor) {
-      // Only older accounts hit this: new sign-ups save a name, and the backend needs one to store the photo
-      return toast.error("Add your name first so we can save your photo", {
-        action: { label: "Add name", onClick: () => router.push("/dashboard/personal-details") },
-      });
-    }
 
     setUploading(true);
     try {
-      const body = new FormData();
-      body.append("images", file);
-      const res = await fetch("/api/media", { method: "POST", body });
-      const json = await res.json().catch(() => null);
-      const url: string | undefined = json?.data?.uploadedImages?.[0]?.url;
-      if (!res.ok || !url) throw new Error(json?.message || "Upload failed");
-
-      const saved = await updateProfile({ ...anchor, avatarUrl: url });
+      const profilePicture = await uploadImage(file);
+      const saved = await updateProfile({ profilePicture });
       if (!saved.ok) throw new Error(saved.message);
       if (saved.data) setUser(saved.data);
       toast.success("Profile photo updated");
@@ -62,12 +46,20 @@ export default function MyProfile({ stats }: { stats: ProfileStats }) {
       setUploading(false);
     }
   };
-  const [bio, setBio] = useState(DUMMY_USER.bio);
+  const [bio, setBio] = useState(user?.bio ?? "");
   const [draft, setDraft] = useState(bio);
   const [isEditingBio, setIsEditingBio] = useState(false);
+  const [savingBio, setSavingBio] = useState(false);
 
-  const saveBio = () => {
-    setBio(draft.trim());
+  const saveBio = async () => {
+    const next = draft.trim();
+    setSavingBio(true);
+    // An empty bio is sent as null, which clears it
+    const saved = await updateProfile({ bio: next || null });
+    setSavingBio(false);
+    if (!saved.ok) return toast.error(saved.message);
+    if (saved.data) setUser(saved.data);
+    setBio(next);
     setIsEditingBio(false);
     toast.success("Bio updated");
   };
@@ -159,8 +151,8 @@ export default function MyProfile({ stats }: { stats: ProfileStats }) {
                 maxLength={500}
               />
               <div className="flex justify-end gap-2">
-                <Button variant="ghost" onClick={() => setIsEditingBio(false)}>Cancel</Button>
-                <Button onClick={saveBio}>Save</Button>
+                <Button variant="ghost" onClick={() => setIsEditingBio(false)} disabled={savingBio}>Cancel</Button>
+                <Button onClick={saveBio} disabled={savingBio}>{savingBio ? "Saving..." : "Save"}</Button>
               </div>
             </div>
           )}

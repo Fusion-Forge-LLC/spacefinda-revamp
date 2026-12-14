@@ -11,6 +11,7 @@ import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field
 import { Button } from "@/components/ui/button";
 import PasswordInput from "@/components/authentication/password-input";
 import { passwordSchema } from "@/lib/utils";
+import { changePassword } from "@/lib/account/actions";
 
 const changePasswordSchema = z
   .object({
@@ -40,9 +41,14 @@ export default function ChangePasswordModal({ open, onOpenChange }: { open: bool
     if (!open) form.reset();
   }, [open, form]);
 
-  const onSubmit = () => {
+  const onSubmit = async ({ current, password, confirm }: ChangePasswordForm) => {
+    const res = await changePassword({ current_password: current, new_password: password, confirm_password: confirm }).catch(() => null);
+    if (!res?.ok) {
+      toast.error(res?.message ?? "Couldn't update your password. Please try again.");
+      return;
+    }
     onOpenChange(false);
-    toast("Password updated");
+    toast.success("Password updated");
   };
 
   return (
@@ -79,7 +85,9 @@ export default function ChangePasswordModal({ open, onOpenChange }: { open: bool
 
           <div className="flex items-center justify-between border-t border-light-Grey px-4 md:px-5 py-4">
             <DialogClose className="text-sm text-Text-dark underline underline-offset-2">Cancel</DialogClose>
-            <Button type="submit" className="h-10 px-7">Update password</Button>
+            <Button type="submit" className="h-10 px-7" disabled={form.formState.isSubmitting}>
+              {form.formState.isSubmitting ? "Updating..." : "Update password"}
+            </Button>
           </div>
         </form>
       </DialogContent>

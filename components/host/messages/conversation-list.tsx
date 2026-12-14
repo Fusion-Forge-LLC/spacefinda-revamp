@@ -5,16 +5,15 @@ import Link from "next/link";
 import { Search } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
-import type { HostConversation } from "@/lib/dummy";
+import type { ConversationSummary } from "@/lib/messages/types";
 
-function matches(conversation: HostConversation, query: string) {
-  const { renter, booking } = conversation;
-  return [renter.name, booking.listingTitle, booking.ref].some((value) => value.toLowerCase().includes(query));
+function matches(conversation: ConversationSummary, query: string) {
+  const { renter, listingTitle, ref } = conversation;
+  return [renter.name, listingTitle, ref].some((value) => value.toLowerCase().includes(query));
 }
 
-function ConversationItem({ conversation, variant, isActive }: { conversation: HostConversation; variant: "cards" | "rows"; isActive: boolean }) {
-  const { renter, booking, messages, unread } = conversation;
-  const last = messages[messages.length - 1];
+function ConversationItem({ conversation, variant, isActive }: { conversation: ConversationSummary; variant: "cards" | "rows"; isActive: boolean }) {
+  const { renter, listingTitle, ref, lastMessage: last, unread } = conversation;
 
   return (
     <Link
@@ -28,10 +27,9 @@ function ConversationItem({ conversation, variant, isActive }: { conversation: H
     >
       <div className="relative shrink-0">
         <Avatar className={variant === "cards" ? "size-11" : "size-10"}>
-          <AvatarImage src={renter.avatar} alt={renter.name} />
+          {renter.avatar && <AvatarImage src={renter.avatar} alt={renter.name} />}
           <AvatarFallback>{renter.name[0]}</AvatarFallback>
         </Avatar>
-        {renter.online && <span className="absolute right-0 bottom-0 size-2.5 rounded-full border-2 border-white bg-primary" />}
       </div>
 
       <div className="min-w-0 flex-1">
@@ -40,11 +38,11 @@ function ConversationItem({ conversation, variant, isActive }: { conversation: H
           <span className="shrink-0 text-xs text-Text-body-text">{conversation.lastMessageAt}</span>
         </div>
         <p className="mt-0.5 truncate text-xs text-primary">
-          {booking.listingTitle} · {booking.ref}
+          {listingTitle} · {ref}
         </p>
         <div className="mt-1 flex items-center gap-2">
           <p className={cn("flex-1 truncate text-xs", unread ? "text-Text-dark" : "text-Text-body-text")}>
-            {last?.from === "host" && "You: "}
+            {last?.mine && "You: "}
             {last?.text}
           </p>
           {!!unread && (
@@ -63,7 +61,7 @@ export default function ConversationList({
   activeId,
   className,
 }: {
-  conversations: HostConversation[];
+  conversations: ConversationSummary[];
   variant?: "cards" | "rows";
   activeId?: string;
   className?: string;

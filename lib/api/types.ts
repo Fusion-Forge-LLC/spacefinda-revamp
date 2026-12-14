@@ -19,7 +19,7 @@ export interface MessageResponse {
   message: string;
 }
 
-// The spec doesn't define /user/me's payload yet, so everything beyond email is optional
+// GET/PATCH /user/me return the spec's `Profile`; older auth responses carry fewer fields, so everything beyond email is optional
 export interface User {
   _id?: string;
   id?: string;
@@ -29,9 +29,18 @@ export interface User {
   email: string;
   // The backend stores one lowercased `fullname`; firstName/lastName are never returned
   fullname?: string;
+  // The API sends null when unset; getCurrentUser turns that into undefined
   phone?: string;
+  // Not in the Profile schema: filled from profilePicture.url by getCurrentUser so avatars keep working
   avatarUrl?: string;
+  profilePicture?: { url: string; publicId?: string | null } | null;
+  isEmailVerified?: boolean;
+  dateOfBirth?: string | null;
+  streetAddress?: string | null;
+  bio?: string | null;
+  additionalInformation?: string | null;
   roles?: string[];
+  createdAt?: string;
 }
 
 export interface AuthResponse extends MessageResponse {

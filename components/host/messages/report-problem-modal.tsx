@@ -12,7 +12,6 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import CharCount from "@/components/create-listing/char-count";
-import type { HostConversation } from "@/lib/dummy";
 
 const DESCRIPTION_MAX = 500;
 
@@ -35,11 +34,13 @@ type ReportForm = z.infer<typeof reportSchema>;
 export default function ReportProblemModal({
   open,
   onOpenChange,
-  conversation,
+  renterName,
+  bookingRef,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  conversation: HostConversation;
+  renterName?: string;
+  bookingRef: string;
 }) {
   const form = useForm<ReportForm>({
     resolver: zodResolver(reportSchema),
@@ -77,7 +78,7 @@ export default function ReportProblemModal({
               <User className="size-3.5" />
               Reporting about:
               <span className="text-Text-dark">
-                {conversation.renter.name} · {conversation.booking.ref}
+                {renterName ? `${renterName} · ${bookingRef}` : bookingRef}
               </span>
             </p>
 

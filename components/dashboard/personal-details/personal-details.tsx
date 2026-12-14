@@ -6,7 +6,7 @@ import { DUMMY_USER } from "@/lib/dummy";
 import { getCurrentUser } from "@/lib/auth/session";
 import { userName } from "@/lib/utils";
 
-const sectionsFor = (user: { name: string; email: string; phone: string }) => [
+const sectionsFor = (user: { name: string; email: string; phone: string; dateOfBirth: string; streetAddress: string }) => [
   {
     title: "Your name",
     description: "Hosts receive your first name only until a booking is confirmed.",
@@ -31,8 +31,9 @@ const sectionsFor = (user: { name: string; email: string; phone: string }) => [
     title: "Additional information",
     description: "Optional. Helps build trust with hosts and enriches your profile.",
     rows: [
-      { label: "Date of birth", placeholder: "Fill the day you were born", type: "date" },
-      { label: "Residential address", placeholder: "Let us know where you live" },
+      // The API may send a full ISO timestamp; the date input needs YYYY-MM-DD
+      { label: "Date of birth", placeholder: "Fill the day you were born", type: "date", defaultValue: user.dateOfBirth.slice(0, 10), field: "dateOfBirth" as const },
+      { label: "Residential address", placeholder: "Let us know where you live", defaultValue: user.streetAddress, field: "streetAddress" as const },
       { label: "Emergency contact", placeholder: "Let us know who to contact in case of emergency" },
     ],
   },
@@ -40,7 +41,13 @@ const sectionsFor = (user: { name: string; email: string; phone: string }) => [
 
 export default async function PersonalDetails() {
   const user = await getCurrentUser();
-  const SECTIONS = sectionsFor({ name: user ? userName(user) : "", email: user?.email ?? "", phone: user?.phone ?? "" });
+  const SECTIONS = sectionsFor({
+    name: user ? userName(user) : "",
+    email: user?.email ?? "",
+    phone: user?.phone ?? "",
+    dateOfBirth: user?.dateOfBirth ?? "",
+    streetAddress: user?.streetAddress ?? "",
+  });
   return (
     <div className="max-w-192">
       <PageHeading

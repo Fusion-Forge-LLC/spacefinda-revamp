@@ -7,14 +7,24 @@ import BackButton from "@/components/dashboard/back-button";
 import PageHeading from "@/components/dashboard/page-heading";
 import EmptyState from "@/components/host/empty-state";
 import { cn } from "@/lib/utils";
-import type { HostConversation } from "@/lib/dummy";
+import { bookingRef } from "@/lib/messages/mappers";
+import type { ConversationSummary } from "@/lib/messages/types";
 import ConversationList from "./conversation-list";
 import ReportProblemModal from "./report-problem-modal";
 
 // One page for the inbox: the list stays put on desktop and only the right pane swaps between conversations.
 // Mobile has no room for both, so it shows the card list or the open thread.
-export default function MessagesShell({ conversations, children }: { conversations: HostConversation[]; children: React.ReactNode }) {
+export default function MessagesShell({
+  conversations,
+  loadFailed = false,
+  children,
+}: {
+  conversations: ConversationSummary[];
+  loadFailed?: boolean;
+  children: React.ReactNode;
+}) {
   const { id } = useParams<{ id?: string }>();
+  // A chat only shows up in the list after its first message, so a booking's new chat can be open without being listed
   const active = conversations.find((c) => c.id === id);
   const [isReportOpen, setIsReportOpen] = useState(false);
 
@@ -26,7 +36,7 @@ export default function MessagesShell({ conversations, children }: { conversatio
           title="Messages"
           description="Conversations with your renters. Only available after a booking is confirmed."
         />
-        {active && (
+        {id && (
           <>
             <BackButton href="/host/messages" label="Back to messages" className="text-sm md:hidden" />
             <button type="button" onClick={() => setIsReportOpen(true)} className="shrink-0 text-sm md:text-base font-medium text-primary underline underline-offset-2">
@@ -36,7 +46,14 @@ export default function MessagesShell({ conversations, children }: { conversatio
         )}
       </div>
 
-      {conversations.length === 0 ? (
+      {loadFailed && !id ? (
+        <EmptyState
+          icon={MessageSquareMore}
+          className="py-16"
+          title="Couldn't load your messages"
+          description="Something went wrong while loading your conversations. Please refresh the page to try again."
+        />
+      ) : conversations.length === 0 && !id ? (
         <EmptyState
           icon={MessageSquareMore}
           className="py-16"
@@ -59,7 +76,9 @@ export default function MessagesShell({ conversations, children }: { conversatio
         </>
       )}
 
-      {active && <ReportProblemModal key={active.id} open={isReportOpen} onOpenChange={setIsReportOpen} conversation={active} />}
+      {id && (
+        <ReportProblemModal key={id} open={isReportOpen} onOpenChange={setIsReportOpen} renterName={active?.renter.name} bookingRef={active?.ref ?? bookingRef(id)} />
+      )}
     </div>
   );
 }

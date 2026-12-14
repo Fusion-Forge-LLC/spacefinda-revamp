@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Camera, Check, IdCard, Upload } from "lucide-react";
+import { Camera, Check, IdCard, Loader2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import StepHeader from "../step-header";
@@ -11,9 +11,10 @@ interface ReviewStepProps {
   idLabel: string;
   onChange: (step: VerificationStep) => void;
   onSubmit: () => void;
+  isSubmitting?: boolean;
 }
 
-export default function ReviewStep({ idLabel, onChange, onSubmit }: ReviewStepProps) {
+export default function ReviewStep({ idLabel, onChange, onSubmit, isSubmitting = false }: ReviewStepProps) {
   const [confirmed, setConfirmed] = useState(false);
 
   const rows = [
@@ -68,10 +69,11 @@ export default function ReviewStep({ idLabel, onChange, onSubmit }: ReviewStepPr
 
       <Button
         onClick={onSubmit}
-        disabled={!confirmed}
+        disabled={!confirmed || isSubmitting}
         className="mt-8 h-11 w-full text-base disabled:opacity-100 disabled:bg-primary-containers"
       >
-        Submit for verification
+        {isSubmitting && <Loader2 className="size-4 animate-spin" />}
+        {isSubmitting ? "Submitting…" : "Submit for verification"}
       </Button>
     </>
   );

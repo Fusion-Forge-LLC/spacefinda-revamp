@@ -1,11 +1,11 @@
 import React from "react";
 import Rating from "@/components/property-detail/rating";
 import { cn } from "@/lib/utils";
-import type { HostInsights } from "@/lib/dummy";
+import type { ReviewTrendMonth } from "@/lib/insights/types";
 import SectionCard from "../section-card";
 
-// The latest month is highlighted
-export default function ReviewTrend({ months }: { months: HostInsights["reviewTrend"] }) {
+// The latest month is highlighted; months without reviews show a dash
+export default function ReviewTrend({ months }: { months: ReviewTrendMonth[] }) {
   return (
     <SectionCard>
       <div className="flex items-center justify-between gap-3">
@@ -14,15 +14,21 @@ export default function ReviewTrend({ months }: { months: HostInsights["reviewTr
       </div>
 
       <ul className="mt-5 flex gap-2 overflow-x-auto">
-        {months.map(({ month, rating }, i) => {
+        {months.length === 0 && <li className="w-full py-4 text-center text-xs md:text-sm text-Text-body-text">No reviews yet.</li>}
+        {months.map(({ month, rating, reviews }, i) => {
           const isLatest = i === months.length - 1;
           return (
             <li
-              key={month}
+              key={`${month}-${i}`}
               className={cn("flex min-w-28 flex-1 flex-col items-center gap-2 rounded-xl px-3 py-4", isLatest && "bg-primary-containers")}
             >
-              <p className={cn("text-lg font-medium", isLatest ? "text-primary" : "text-Text-dark")}>{rating.toFixed(1)}</p>
-              <Rating rating={rating} size={16} showNumber={false} showReviews={false} />
+              <p
+                className={cn("text-lg font-medium", isLatest ? "text-primary" : "text-Text-dark")}
+                title={`${reviews} ${reviews === 1 ? "review" : "reviews"}`}
+              >
+                {rating === null ? "—" : rating.toFixed(1)}
+              </p>
+              <Rating rating={rating ?? 0} size={16} showNumber={false} showReviews={false} />
               <p className={cn("text-xs", isLatest ? "text-primary" : "text-Text-body-text")}>{month}</p>
             </li>
           );

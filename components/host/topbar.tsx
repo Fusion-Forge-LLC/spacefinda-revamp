@@ -15,6 +15,7 @@ import {
 import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer/drawer";
 import { useAuth } from "@/components/authentication/auth-provider";
 import { displayName } from "@/lib/utils";
+import { badgeLabel, useUnreadCount } from "@/lib/messages/use-unread-count";
 import HostSidebar from "./sidebar";
 import NotificationsPopover from "./notifications-popover";
 
@@ -22,6 +23,7 @@ export default function HostTopbar() {
   const { user } = useAuth();
   const name = user ? displayName(user) : "";
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const unread = useUnreadCount();
 
   return (
     <header className="sticky top-0 z-40 flex items-center gap-3 border-b border-gray-100 bg-[#FEFEFE] px-4 py-3 md:px-6">
@@ -35,8 +37,13 @@ export default function HostTopbar() {
       </label>
 
       <div className="ml-auto flex items-center gap-2 md:gap-3">
-        <Link href="/host/messages" aria-label="Messages" className="btn-rounded hover:bg-gray-50">
+        <Link href="/host/messages" aria-label={unread ? `Messages, ${unread} unread` : "Messages"} className="btn-rounded relative hover:bg-gray-50">
           <MessageSquareMore className="size-4" strokeWidth={1.5} />
+          {unread > 0 && (
+            <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] text-white">
+              {badgeLabel(unread)}
+            </span>
+          )}
         </Link>
         <NotificationsPopover />
 

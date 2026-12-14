@@ -2,11 +2,14 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { Check, Info, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Info, X } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { DUMMY_USER } from "@/lib/dummy";
+import { useAuth } from "@/components/authentication/auth-provider";
+import { deleteAccount } from "@/lib/account/actions";
 
 const LOSSES = [
   "Your profile and personal details",
@@ -26,11 +29,14 @@ const REASONS = [
   "Other",
 ];
 
-type Step = "reason" | "confirm" | "done";
+type Step = "reason" | "confirm";
 
 const backButtonClass = "h-10 px-4 border border-light-Grey bg-white text-Text-dark hover:bg-text-Grey-Muted";
 
 export default function DeleteAccountFlow() {
+  const { user, setUser } = useAuth();
+  const router = useRouter();
+  const [deleting, setDeleting] = useState(false);
   const [step, setStep] = useState<Step>("reason");
   const [reason, setReason] = useState("");
   const [reasonError, setReasonError] = useState(false);
@@ -45,12 +51,24 @@ export default function DeleteAccountFlow() {
     setStep("confirm");
   };
 
-  const confirmDelete = () => {
-    if (email.trim().toLowerCase() !== DUMMY_USER.email.toLowerCase()) {
+  // DELETE /user/delete removes the account straight away and the action clears the session cookie,
+  // so there's no "request received" step: sign out locally and go home
+  const confirmDelete = async () => {
+    if (!user?.email || email.trim().toLowerCase() !== user.email.toLowerCase()) {
       setEmailError("This email doesn't match the one registered to your account");
       return;
     }
-    setStep("done");
+    setDeleting(true);
+    const res = await deleteAccount().catch(() => null);
+    if (!res?.ok) {
+      setDeleting(false);
+      toast.error(res?.message ?? "Couldn't delete your account. Please try again.");
+      return;
+    }
+    setUser(null);
+    toast.success("Your account has been deleted");
+    router.replace("/");
+    router.refresh();
   };
 
   return (
@@ -131,30 +149,12 @@ export default function DeleteAccountFlow() {
           </p>
 
           <div className="mt-4 flex items-center justify-between">
-            <Button variant="ghost" className={backButtonClass} onClick={() => setStep("reason")}>Back</Button>
-            <Button onClick={confirmDelete} disabled={!email.trim()} className="h-10 px-4 bg-[#CD3A2F] hover:bg-[#CD3A2F]/90">
-              Delete account
+            <Button variant="ghost" className={backButtonClass} onClick={() => setStep("reason")} disabled={deleting}>Back</Button>
+            <Button onClick={confirmDelete} disabled={!email.trim() || deleting} className="h-10 px-4 bg-[#CD3A2F] hover:bg-[#CD3A2F]/90">
+              {deleting ? "Deleting..." : "Delete account"}
             </Button>
           </div>
         </>
-      )}
-
-      {step === "done" && (
-        <div className="flex flex-col items-center text-center pt-4">
-          <div className="flex size-10 items-center justify-center rounded-full bg-text-Grey-Muted text-Text-body-text">
-            <Check className="size-4" />
-          </div>
-          <h1 className="mt-5 text-lg md:text-xl font-semibold text-Text-dark">Request received</h1>
-          <p className="mt-2 max-w-96 text-sm text-Text-body-text leading-relaxed">
-            Your account deletion request has been submitted. Our team will process it within 24 hours and send a
-            confirmation to <span className="text-Text-dark">{DUMMY_USER.email}</span>.
-          </p>
-          <p className="mt-6 max-w-96 text-xs text-Text-dark leading-relaxed">
-            In accordance with the Nigeria Data Protection Act 2023, your personal data will be erased within 30 days of
-            confirmation. Financial records may be retained for up to 7 years as required by Nigerian law.
-          </p>
-          <p className="mt-8 text-xs text-Text-dark">You will be signed out automatically once your account is deleted.</p>
-        </div>
       )}
     </div>
   );

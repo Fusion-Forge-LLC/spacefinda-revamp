@@ -21,14 +21,18 @@ interface VerificationFlowProps {
   introDescription?: string;
   // Replaces the default submitted screen, and the stepper with it
   submittedScreen?: React.ReactNode;
+  // Sends the documents (the host flow wires this to the API). Resolves true to move on to the submitted screen;
+  // without it the flow just moves on (the renter flow has no endpoint yet)
+  onSubmit?: (input: { idType: IdType; idFile: File; selfie: File }) => Promise<boolean>;
 }
 
-export default function VerificationFlow({ exitHref, introDescription, submittedScreen }: VerificationFlowProps) {
+export default function VerificationFlow({ exitHref, introDescription, submittedScreen, onSubmit }: VerificationFlowProps) {
   const router = useRouter();
   const [step, setStep] = useState<VerificationStep>("intro");
   const [idType, setIdType] = useState<IdType | null>(null);
   const [idFile, setIdFile] = useState<File | null>(null);
   const [selfie, setSelfie] = useState<File | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const isSubmitted = step === "submitted";
   const stepIndex = isSubmitted ? STEPPER_STEPS.length - 1 : STEPPER_STEPS.findIndex((s) => s.key === step);
@@ -36,6 +40,18 @@ export default function VerificationFlow({ exitHref, introDescription, submitted
 
   const goNext = () => setStep(STEPPER_STEPS[stepIndex + 1]?.key ?? "submitted");
   const goBack = () => (stepIndex === 0 ? router.back() : setStep(STEPPER_STEPS[stepIndex - 1].key));
+
+  const submit = async () => {
+    if (!onSubmit) return goNext();
+    // "Change" on the review step can leave a gap; send the host back to whatever is missing
+    if (!idType) return setStep("id-type");
+    if (!idFile) return setStep("upload");
+    if (!selfie) return setStep("selfie");
+    setIsSubmitting(true);
+    const ok = await onSubmit({ idType, idFile, selfie }).catch(() => false);
+    setIsSubmitting(false);
+    if (ok) goNext();
+  };
 
   const flow = (
     <div className="bg-[#FEFEFE] min-h-full">
@@ -73,7 +89,7 @@ export default function VerificationFlow({ exitHref, introDescription, submitted
         ) : step === "selfie" ? (
           <SelfieStep file={selfie} onChange={setSelfie} onNext={goNext} />
         ) : step === "review" ? (
-          <ReviewStep idLabel={selectedId?.shortTitle ?? "—"} onChange={setStep} onSubmit={goNext} />
+          <ReviewStep idLabel={selectedId?.shortTitle ?? "—"} onChange={setStep} onSubmit={submit} isSubmitting={isSubmitting} />
         ) : (
           submittedScreen ?? <SubmittedStep />
         )}

@@ -4,21 +4,29 @@ import PageHeading from '@/components/dashboard/page-heading'
 import EmptyState from '@/components/host/empty-state'
 import RatingSummary from '@/components/host/reviews/rating-summary'
 import ReviewCard from '@/components/host/reviews/review-card'
-import { DUMMY_LISTING_REVIEWS, DUMMY_REVIEWED_LISTINGS } from '@/lib/dummy'
+import { getHostListings } from '@/lib/host/api'
+import { getReviews, getReviewSummary } from '@/lib/reviews/api'
+import { reviewedListings, starDistribution, toHostReview } from '@/lib/reviews/mappers'
 import { cn } from '@/lib/utils'
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ listing?: string }> }) {
   const { listing } = await searchParams
-  const listings = DUMMY_REVIEWED_LISTINGS
-  const selected = listings.find((l) => l.id === listing)
+  const apartmentId = listing || undefined
+
+  // The summary and the list take the same apartmentId so their numbers match.
+  // Only the latest 50 reviews are shown (the API's page limit); there's no pagination UI yet.
+  const [summary, apiReviews, hostListings] = await Promise.all([getReviewSummary(apartmentId), getReviews({ apartmentId }), getHostListings()])
+  const reviews = apiReviews.map(toHostReview)
+  const listings = reviewedListings(hostListings, reviews)
+  const selected = apartmentId ? (listings.find((l) => l.id === apartmentId) ?? { id: apartmentId, label: 'This listing' }) : undefined
 
   const heading = (
     <PageHeading className='mb-6' title='Reviews' description='All reviews across your listings. Reply publicly to build trust with future renters.' />
   )
 
-  if (listings.length === 0) {
+  if (!selected && !summary?.totalReviews && reviews.length === 0) {
     return (
       <div>
         {heading}
@@ -32,13 +40,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ l
     )
   }
 
-  // "All listings" adds up the star counts of every listing
-  const distribution = selected?.distribution ?? listings.reduce((sum, l) => sum.map((n, i) => n + l.distribution[i]), [0, 0, 0, 0, 0])
-  const total = distribution.reduce((sum, n) => sum + n, 0)
-  const caption = selected ? plural(total, 'review') : `${plural(total, 'review')} across ${plural(listings.length, 'listing')}`
-  const reviews = selected ? DUMMY_LISTING_REVIEWS.filter((r) => r.listingId === selected.id) : DUMMY_LISTING_REVIEWS
+  const distribution = starDistribution(summary)
+  const total = summary?.totalReviews ?? distribution.reduce((sum, n) => sum + n, 0)
+  const listingCount = summary?.totalListings ?? listings.length
+  const caption = selected ? plural(total, 'review') : `${plural(total, 'review')} across ${plural(listingCount, 'listing')}`
 
-  const filters = [{ id: undefined, label: 'All listings' }, ...listings]
+  const filters = [{ id: undefined, label: 'All listings' }, ...(selected && !listings.some((l) => l.id === selected.id) ? [...listings, selected] : listings)]
 
   return (
     <div>
@@ -50,8 +57,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ l
             const isActive = id === selected?.id
             return (
               <Link
-                key={label}
-                href={id ? `/host/reviews?listing=${id}` : '/host/reviews'}
+                key={id ?? 'all'}
+                href={id ? `/host/reviews?listing=${encodeURIComponent(id)}` : '/host/reviews'}
                 aria-current={isActive ? 'page' : undefined}
                 className={cn(
                   'shrink-0 rounded-full border px-3 py-1.5 text-xs md:text-sm whitespace-nowrap transition-colors',
@@ -65,7 +72,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ l
         </nav>
 
         <div className='mt-4 border-y border-gray-100 py-5'>
-          <RatingSummary distribution={distribution} caption={caption} />
+          <RatingSummary distribution={distribution} caption={caption} average={summary?.averageRating} />
         </div>
 
         {reviews.length === 0 ? (

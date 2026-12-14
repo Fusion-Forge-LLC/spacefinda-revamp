@@ -6,8 +6,11 @@ import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
 import PageHeading from "../page-heading";
 import ChangePasswordModal from "./change-password-modal";
+import { useNotificationPreferences } from "@/lib/account/use-notification-preferences";
+import type { NotificationKey } from "@/lib/account/types";
 
-const NOTIFICATIONS = [
+// Only marketing maps to a saved preference (`apiKey`); the API has no per-channel email/SMS switches, so those stay local
+const NOTIFICATIONS: { key: string; title: string; description: string; defaultOn: boolean; locked?: boolean; apiKey?: NotificationKey }[] = [
   {
     key: "email",
     title: "Email notifications",
@@ -27,6 +30,7 @@ const NOTIFICATIONS = [
     description:
       "Occasional emails about new spaces, special offers, and platform updates in your area. You can turn this off at any time.",
     defaultOn: false,
+    apiKey: "platformUpdates",
   },
 ];
 
@@ -55,6 +59,8 @@ export default function AccountSettings() {
   const [isPasswordOpen, setIsPasswordOpen] = useState(false);
   const [dataRequested, setDataRequested] = useState(false);
 
+  const saved = useNotificationPreferences();
+
   const togglePref = (key: string, value: boolean) => {
     setPrefs((prev) => ({ ...prev, [key]: value }));
     toast("Preferences saved");
@@ -76,9 +82,9 @@ export default function AccountSettings() {
       {NOTIFICATIONS.map((n) => (
         <SettingRow key={n.key} title={n.title} description={n.description}>
           <Switch
-            checked={prefs[n.key]}
-            disabled={n.locked}
-            onCheckedChange={(value) => togglePref(n.key, value)}
+            checked={n.apiKey ? saved.prefs[n.apiKey] : prefs[n.key]}
+            disabled={n.locked || (!!n.apiKey && !saved.loaded)}
+            onCheckedChange={(value) => (n.apiKey ? saved.toggle(n.apiKey, value) : togglePref(n.key, value))}
             aria-label={n.title}
             className="h-6 w-10.5 data-disabled:opacity-100 [&>span]:size-5"
           />

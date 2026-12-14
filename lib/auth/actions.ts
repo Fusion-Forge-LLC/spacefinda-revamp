@@ -9,8 +9,10 @@ import type {
   LoginResponse,
   MessageResponse,
   User,
+  UserResponse,
 } from "@/lib/api/types";
-import { clearSession, getCurrentUser, setSession } from "./session";
+import type { ProfileUpdateRequest } from "@/lib/account/types";
+import { clearSession, getCurrentUser, normalizeUser, setSession } from "./session";
 
 type Result<T = undefined> = ApiResult<T>;
 
@@ -30,12 +32,14 @@ export async function register(input: { firstName: string; lastName: string; ema
   return toMessage(await apiFetch<AuthResponse>("/auth/register", { method: "POST", body }));
 }
 
-// Updates the signed-in user and returns the fresh profile. The backend only saves to the user
-// record when `fullname` or `phone` is in the body, so a photo change must carry one of them.
-export async function updateProfile(input: { fullname?: string; phone?: string; avatarUrl?: string }): Promise<Result<User | null>> {
-  const res = await apiFetch<MessageResponse>("/user/profile", { method: "PATCH", body: input, auth: true });
+// PATCH /user/me: send only the fields that changed (unknown fields are rejected). Returns the fresh profile.
+// A new email or phone also needs its emailCode/phoneCode.
+export async function updateProfile(input: ProfileUpdateRequest): Promise<Result<User | null>> {
+  const res = await apiFetch<UserResponse>("/user/me", { method: "PATCH", body: input, auth: true });
   if (!res.ok) return res;
-  return { ok: true, data: await getCurrentUser() };
+  // The response is documented as the full Profile; re-read /user/me if it ever comes back without one
+  const profile = res.data?.data;
+  return { ok: true, data: profile?.email ? normalizeUser(profile) : await getCurrentUser() };
 }
 
 export async function login(input: { email: string; password: string }): Promise<Result<User>> {

@@ -29,5 +29,14 @@ export async function clearSession() {
 export async function getCurrentUser(): Promise<User | null> {
   if (!(await getToken())) return null;
   const res = await apiFetch<UserResponse>("/user/me", { auth: true });
-  return res.ok ? res.data.data : null;
+  return res.ok && res.data.data ? normalizeUser(res.data.data) : null;
+}
+
+// Profile sends nullable fields and the photo as profilePicture; the app reads phone/avatarUrl as optional strings
+export function normalizeUser(raw: User & { phone?: string | null; avatarUrl?: string | null }): User {
+  return {
+    ...raw,
+    phone: raw.phone || undefined,
+    avatarUrl: raw.profilePicture?.url || raw.avatarUrl || undefined,
+  };
 }

@@ -5,6 +5,7 @@ import BookingMobile from '@/components/property-detail/booking-mobile'
 import Details from '@/components/property-detail/details'
 import Header from '@/components/property-detail/header'
 import PropertyGallery from '@/components/property-detail/images'
+import TrackView from '@/components/property-detail/track-view'
 import Wrapper from '@/components/wrapper/wrapper'
 import { getApartment, searchApartments } from '@/lib/apartments/api'
 import { imageUrl, toPropertyCard } from '@/lib/apartments/mappers'
@@ -22,6 +23,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
 
     return (
         <div>
+            <TrackView id={apartment._id} />
             <Header title={title} city={city} image={images[0] ?? ''} id={apartment._id} />
             <PropertyGallery images={images} title={title} id={apartment._id} />
             <main className="pb-8" >

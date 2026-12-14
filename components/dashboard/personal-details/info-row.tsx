@@ -12,8 +12,9 @@ interface InfoRowProps {
   placeholder: string;
   defaultValue?: string;
   type?: React.HTMLInputTypeAttribute;
-  // Saved to the account through PATCH /user/profile; rows without it only change on this page
-  field?: "fullname" | "phone";
+  // Saved to the account through PATCH /user/me; rows without it only change on this page.
+  // A new phone needs a phoneCode, which the API rejects without (the code request endpoint isn't in the spec yet).
+  field?: "fullname" | "phone" | "dateOfBirth" | "streetAddress";
   // No Edit button (e.g. email, which has no change endpoint yet)
   readOnly?: boolean;
   note?: string;
@@ -26,6 +27,9 @@ const PHONE_PATTERN = /^\+?[\d\s-]{7,16}$/;
 function validate(field: InfoRowProps["field"], value: string) {
   if (field === "fullname" && !NAME_PATTERN.test(value)) return "Use letters only, e.g. Ada Obi";
   if (field === "phone" && !PHONE_PATTERN.test(value)) return "Enter a valid phone number, e.g. +234 801 234 5678";
+  // <input type="date"> gives YYYY-MM-DD, so a string compare with today's date works
+  if (field === "dateOfBirth" && value > new Date().toISOString().slice(0, 10)) return "Date of birth can't be in the future";
+  if (field === "streetAddress" && value.length > 200) return "Keep your address under 200 characters";
   return null;
 }
 

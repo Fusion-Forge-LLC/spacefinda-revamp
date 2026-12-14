@@ -22,6 +22,7 @@ import {
 import { cn } from "@/lib/utils";
 import Logo from "@/public/icons/logo.svg";
 import SignOutModal from "@/components/dashboard/sign-out-modal";
+import { badgeLabel, useUnreadCount } from "@/lib/messages/use-unread-count";
 
 const NAV_GROUPS = [
   {
@@ -70,12 +71,14 @@ function NavLink({
   icon: Icon,
   label,
   match = [],
+  badge = 0,
   onNavigate,
 }: {
   href: string;
   icon: React.ElementType;
   label: string;
   match?: string[];
+  badge?: number;
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
@@ -95,6 +98,9 @@ function NavLink({
     >
       <Icon className="size-4.5" strokeWidth={1.5} />
       {label}
+      {badge > 0 && (
+        <span className="ml-auto flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] text-white">{badgeLabel(badge)}</span>
+      )}
     </Link>
   );
 }
@@ -102,6 +108,7 @@ function NavLink({
 export default function HostSidebar({ className, onNavigate }: { className?: string; onNavigate?: () => void }) {
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [isSignOutOpen, setIsSignOutOpen] = useState(false);
+  const unreadMessages = useUnreadCount();
 
   return (
     <aside className={cn("flex h-full w-60 shrink-0 flex-col overflow-y-auto border-r border-gray-100 bg-[#FEFEFE]", className)}>
@@ -132,7 +139,7 @@ export default function HostSidebar({ className, onNavigate }: { className?: str
               {!isCollapsed && (
                 <div className="flex flex-col gap-0.5">
                   {group.items.map((item) => (
-                    <NavLink key={item.href} {...item} onNavigate={onNavigate} />
+                    <NavLink key={item.href} {...item} badge={item.href === "/host/messages" ? unreadMessages : 0} onNavigate={onNavigate} />
                   ))}
                   {group.label === "Account" && (
                     <button type="button" onClick={() => setIsSignOutOpen(true)} className={cn(itemClass, "text-left")}>

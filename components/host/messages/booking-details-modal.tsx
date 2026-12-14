@@ -6,7 +6,7 @@ import { X } from "lucide-react";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/modal/dialog";
 import { Button } from "@/components/ui/button";
 import { cn, formatNaira } from "@/lib/utils";
-import type { HostConversation } from "@/lib/dummy";
+import type { Thread } from "@/lib/messages/types";
 import { BOOKING_STATUS } from "../bookings/booking-status";
 
 function DetailGroup({ label, rows }: { label: string; rows: [string, React.ReactNode][] }) {
@@ -28,14 +28,15 @@ function DetailGroup({ label, rows }: { label: string; rows: [string, React.Reac
 export default function BookingDetailsModal({
   open,
   onOpenChange,
-  conversation,
+  thread,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  conversation: HostConversation;
+  thread: Thread;
 }) {
-  const { renter, booking } = conversation;
-  const status = BOOKING_STATUS[booking.status];
+  const { renter, booking } = thread;
+  const status = booking.status ? BOOKING_STATUS[booking.status] : undefined;
+  const nights = booking.nights ? ` · ${booking.nights} ${booking.nights === 1 ? "night" : "nights"}` : "";
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -56,7 +57,7 @@ export default function BookingDetailsModal({
             label="Renter"
             rows={[
               ["Name", renter.name],
-              ["Phone", renter.phone],
+              ["Phone", renter.phone || "—"],
             ]}
           />
           <DetailGroup
@@ -64,14 +65,18 @@ export default function BookingDetailsModal({
             rows={[
               ["Reference", booking.ref],
               ["Listing", booking.listingTitle],
-              ["Dates", `${booking.dateRange} · ${booking.nights} ${booking.nights === 1 ? "night" : "nights"}`],
-              ["Amount", formatNaira(booking.amount)],
+              ["Dates", booking.dateRange ? `${booking.dateRange}${nights}` : "—"],
+              ["Amount", booking.amount !== undefined ? formatNaira(booking.amount) : "—"],
               [
                 "Status",
-                <span key="status" className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs", status.pill)}>
-                  <span className="size-1.5 rounded-full bg-current" />
-                  {status.label}
-                </span>,
+                status ? (
+                  <span key="status" className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs", status.pill)}>
+                    <span className="size-1.5 rounded-full bg-current" />
+                    {status.label}
+                  </span>
+                ) : (
+                  "—"
+                ),
               ],
             ]}
           />
@@ -84,7 +89,7 @@ export default function BookingDetailsModal({
             </Button>
           </DialogClose>
           <Button asChild className="h-10">
-            <Link href={`/host/bookings/${booking.ref}`}>Go to booking</Link>
+            <Link href={`/host/bookings/${booking.id}`}>Go to booking</Link>
           </Button>
         </div>
       </DialogContent>

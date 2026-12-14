@@ -62,7 +62,7 @@ function RenterInfo({ booking }: { booking: HostBooking }) {
         </div>
         {canMessage && (
           <Button asChild variant="ghost" className="h-9 bg-primary-containers text-primary hover:bg-primary-containers/80 max-md:w-full">
-            <Link href="/host/messages">Message renter</Link>
+            <Link href={booking.id ? `/host/messages/${booking.id}` : "/host/messages"}>Message renter</Link>
           </Button>
         )}
       </div>

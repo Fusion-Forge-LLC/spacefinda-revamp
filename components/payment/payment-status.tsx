@@ -20,6 +20,19 @@ const COPY: Record<Exclude<State, "checking">, { title: string; body: string }> 
   failed: { title: "Payment didn't go through", body: "You haven't been charged for this booking. Please go back to the listing and try again." },
 };
 
+// One request per reference and attempt: Strict Mode runs the effect twice, and a second verify of the
+// same reference must not race the first (the first result was being thrown away)
+const inFlight = new Map<string, ReturnType<typeof verifyPayment>>();
+function verifyOnce(reference: string, attempt: number) {
+  const key = `${reference}:${attempt}`;
+  let request = inFlight.get(key);
+  if (!request) {
+    request = verifyPayment(reference).finally(() => setTimeout(() => inFlight.delete(key), RETRY_DELAY));
+    inFlight.set(key, request);
+  }
+  return request;
+}
+
 // Asks the backend to confirm the payment with the provider; a pending result is retried a few times
 export default function PaymentStatus({ reference }: { reference: string }) {
   const [state, setState] = useState<State>(reference ? "checking" : "failed");
@@ -31,14 +44,14 @@ export default function PaymentStatus({ reference }: { reference: string }) {
     let timer: ReturnType<typeof setTimeout>;
 
     const check = async (attempt: number) => {
-      const res = await verifyPayment(reference);
+      const res = await verifyOnce(reference, attempt);
       if (cancelled) return;
       if (!res.ok) {
         setMessage(res.message);
         setState("failed");
         return;
       }
-      const status = res.data.payment?.status;
+      const { status } = res.data;
       if (status === "success") setState("success");
       else if (status === "pending" && attempt < MAX_ATTEMPTS) timer = setTimeout(() => check(attempt + 1), RETRY_DELAY);
       else setState(status === "pending" ? "pending" : "failed");

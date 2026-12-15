@@ -280,9 +280,11 @@ export interface PaymentInit {
   expiresAt?: string;
 }
 
+// verifyPayment's normalized result; the raw backend payment object is kept for display/debugging
 export interface PaymentVerification {
-  payment: { reference: string; status: "pending" | "success" | "failed" | "mismatch" | string; amount?: number; provider?: string; paidAt?: string };
+  status: "success" | "pending" | "failed";
   booking: ApiGuestBooking | null;
+  payment?: Record<string, unknown>;
 }
 
 // ---- Payouts (/payout) ----
